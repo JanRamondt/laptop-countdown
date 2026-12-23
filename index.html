@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>New laptop countdown</title>
+<meta name="description" content="Counting down to my new laptop. Will it be Windows or Mac? Make your prediction."><meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffc933,#2b1748);--desk:light-dark(#f2a900,#1e0f35);--ink:light-dark(#21133a,#fff4d6);--card:light-dark(#fff,#3d2463);--metal:light-dark(#d9dbe3,#a9a6bb);--edge:light-dark(#a7aab8,#77738d);--win:#2f7cf6;--mac:#ff5c8a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:linear-gradient(var(--bg) 0 390px,var(--desk) 390px);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+main{max-width:860px;margin:auto;padding:32px 16px 48px;text-align:center}
+h1{font-size:clamp(32px,6vw,50px);line-height:1.05;font-weight:800;margin:0 0 8px}
+p{margin:0}
+.lap{margin:26px auto 30px;max-width:680px}
+.lid{width:86%;margin:auto;background:#1c1826;border-radius:18px 18px 0 0;padding:14px 14px 18px}
+.scr{position:relative;aspect-ratio:16/9.6;border-radius:6px;overflow:hidden;background:var(--mac);display:grid;place-content:center;color:#fff}
+.fill{position:absolute;inset:0 auto 0 0;width:50%;background:var(--win);transition:width .7s}
+.time{position:relative;display:flex;gap:clamp(8px,2.5vw,22px);background:#1c1826;padding:clamp(10px,2.5vw,20px) clamp(14px,4vw,34px);border-radius:14px}
+.time b{display:block;font-size:clamp(38px,10.5vw,84px);line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+.time span{font-size:14px}
+.base{height:22px;background:linear-gradient(var(--metal),var(--edge));border-radius:3px 3px 18px 18px;position:relative}
+.base::before{content:"";position:absolute;left:42%;width:16%;height:8px;background:var(--edge);border-radius:0 0 8px 8px}
+h2{font-size:26px;line-height:1.15;margin:0 0 14px}
+.picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+button{font:inherit;color:var(--ink);background:var(--card);border:4px solid transparent;border-radius:18px;padding:18px 10px;cursor:pointer;display:grid;justify-items:center;gap:6px}
+button strong{font-size:22px}
+button svg{width:44px;height:44px}
+#windows svg{color:var(--win)}#mac svg{color:var(--mac)}
+button[aria-pressed=true]{border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+button:disabled{cursor:default}
+#msg{margin-top:16px;min-height:24px;font-weight:500}
+.note{font-size:14px;margin-top:6px}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}}
+</style></head><body><main>
+<h1 id="title">My new laptop is almost here</h1>
+<p>Thursday 24 December, 13:30 Amsterdam time</p>
+<div class="lap"><div class="lid"><div class="scr"><div class="fill" id="fill"></div>
+<div class="time" role="timer" aria-label="Time left"><div><b id="h">--</b><span>hours</span></div><div><b id="m">--</b><span>minutes</span></div><div><b id="s">--</b><span>seconds</span></div></div>
+</div></div><div class="base"></div></div>
+<h2 id="ask">Windows or Mac? Make your prediction</h2>
+<div class="picks">
+<button id="windows" aria-pressed="false" disabled><svg viewBox="0 0 44 44" fill="currentColor" aria-hidden="true"><path d="M4 4h17v17H4zM23 4h17v17H23zM4 23h17v17H4zM23 23h17v17H23z"/></svg><strong>Windows</strong><span id="nw">&nbsp;</span></button>
+<button id="mac" aria-pressed="false" disabled><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true"><path d="M16 16h12v12H16zM16 16h-5a5 5 0 1 1 5-5zM28 16v-5a5 5 0 1 1 5 5zM28 28h5a5 5 0 1 1-5 5zM16 28v5a5 5 0 1 1-5-5z"/></svg><strong>Mac</strong><span id="nc">&nbsp;</span></button>
+</div>
+<p id="msg" role="status">Loading predictions…</p>
+<p class="note">One anonymous prediction per browser, and it is final. Closes when the timer hits zero.</p>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i), END=Date.parse('2026-12-24T13:30:00+01:00'), sides=['windows','mac'];
+const API='https://abacus.jasoncameron.dev', NS='laptop-countdown-93b9abe4', KEYS={windows:'windows',mac:'mac'}, SAVED='laptop-prediction';
+let votes=null, mine=null, busy=false, err='';
+try{mine=localStorage.getItem(SAVED)}catch(e){}
+if(!sides.includes(mine)) mine=null;
+const over=()=>Date.now()>=END;
+const label=c=>c==='mac'?'Mac':'Windows';
+
+async function call(action,c){
+  const r=await fetch(`${API}/${action}/${NS}/${KEYS[c]}`,{cache:'no-store',signal:AbortSignal.timeout(10000)});
+  if(!r.ok) throw new Error(r.status);
+  const v=Number((await r.json()).value);
+  if(!Number.isFinite(v)) throw new Error('bad value');
+  return v;
+}
+
+function draw(){
+  const n=votes||{windows:0,mac:0}, all=n.windows+n.mac, pct=all?Math.round(n.windows/all*100):50;
+  $('fill').style.width=pct+'%';
+  const text=(c,p)=>votes?`${n[c]} ${n[c]===1?'vote':'votes'}${all?`, ${p}%`:''}`:'\u00a0';
+  $('nw').textContent=text('windows',pct);
+  $('nc').textContent=text('mac',100-pct);
+  for(const c of sides){
+    $(c).setAttribute('aria-pressed',String(mine===c));
+    $(c).disabled=!votes||busy||!!mine||over();
+  }
+  $('msg').textContent=err||(!votes?'Loading predictions…':over()?'Predictions are closed.':mine?`You predicted ${label(mine)}. Fingers crossed!`:all?'Pick a side.':'No predictions yet. Be the first!');
+}
+
+let ended=false;
+function tick(){
+  const t=Math.max(0,Math.ceil((END-Date.now())/1000)), p=x=>String(x).padStart(2,'0');
+  $('h').textContent=p(Math.floor(t/3600));
+  $('m').textContent=p(Math.floor(t/60)%60);
+  $('s').textContent=p(t%60);
+  if(!t&&!ended){ended=true;$('title').textContent='It’s laptop time!';$('ask').textContent='The final predictions';draw()}
+}
+draw();tick();setInterval(tick,250);
+
+async function load(){
+  if(busy) return;
+  try{
+    const [windows,mac]=await Promise.all(sides.map(c=>call('get',c)));
+    if(busy) return;
+    votes={windows,mac};err='';
+  }catch(e){if(!votes) err='Predictions are not loading right now. Trying again shortly.'}
+  draw();
+}
+load();
+setInterval(()=>{if(!document.hidden) load()},30000);
+
+async function pick(c){
+  if(busy||mine||!votes||over()) return;
+  busy=true;err='';draw();
+  try{
+    const v=await call('hit',c);
+    votes={...votes,[c]:v};mine=c;
+    try{localStorage.setItem(SAVED,c)}catch(e){}
+  }catch(e){err='Your prediction could not be saved. Please try again.'}
+  busy=false;draw();
+}
+for(const c of sides) $(c).addEventListener('click',()=>pick(c));
+}
+</script></body></html>
